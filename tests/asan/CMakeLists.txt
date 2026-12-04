@@ -10,6 +10,13 @@ endforeach()
 add_test(NAME asan_use_after_poison_test COMMAND poor_asan_tests asan_use_after_poison_test)
 set_tests_properties(asan_use_after_poison_test PROPERTIES PASS_REGULAR_EXPRESSION "use-after-poison" SKIP_RETURN_CODE 77)
 
+# GCC warns about uninitialized memory only when optimizing
+add_executable(poor_asan_optimized_tests poor_asan_optimized_tests.c)
+target_link_libraries(poor_asan_optimized_tests poor_base)
+target_compile_options(poor_asan_optimized_tests PRIVATE -O2 -Wall -Wextra -Wshadow -Wconversion -Wsign-conversion -Wundef
+    -Wredundant-decls -Werror -pedantic-errors -UNDEBUG)
+add_test(NAME asan_uninitialized_test COMMAND poor_asan_optimized_tests)
+
 function(asan_compile_test case regex)
     add_library(poor_asan_compile_${case} OBJECT EXCLUDE_FROM_ALL poor_asan_compile_${case}.c)
     target_link_libraries(poor_asan_compile_${case} poor_base)
