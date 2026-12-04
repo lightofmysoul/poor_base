@@ -82,13 +82,21 @@
 
 #if h_asan_enabled
 
-/* The runtime is declared here to not depend on <sanitizer/asan_interface.h>, which may be included too */
+/* The runtime is declared here to not depend on <sanitizer/asan_interface.h>, which may be included too.
+ * It doesn't access the memory. GCC has to be told that, or it warns that memory which is poisoned
+ * before it is initialized may be used uninitialized */
+#if __has_c_attribute(gnu::access)
+#define h_asan_no_access [[gnu::access(none, 1)]]
+#else
+#define h_asan_no_access
+#endif
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wredundant-decls"
-void __asan_poison_memory_region(const volatile void *addr, size_t size);
-void __asan_unpoison_memory_region(const volatile void *addr, size_t size);
-int __asan_address_is_poisoned(const volatile void *addr);
+h_asan_no_access void __asan_poison_memory_region(const volatile void *addr, size_t size);
+h_asan_no_access void __asan_unpoison_memory_region(const volatile void *addr, size_t size);
+h_asan_no_access int __asan_address_is_poisoned(const volatile void *addr);
 #pragma GCC diagnostic pop
+#undef h_asan_no_access
 
 static inline void h_asan_poison(const volatile void *addr, size_t bytes) {
 	__asan_poison_memory_region(addr, bytes);
