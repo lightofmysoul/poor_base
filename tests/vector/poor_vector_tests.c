@@ -158,6 +158,54 @@ static int vector_remove_test(void) {
 	return 0;
 }
 
+static int vector_swap_remove_test(void) {
+	struct worker w = {};
+	append_jobs(&w.jobs, 4);
+
+	poor_vector_swap_remove(&w.jobs, 1);
+	assert(is_vector(&w.jobs, 1, 4, 3));
+	poor_vector_swap_remove(&w.jobs, 0);
+	assert(is_vector(&w.jobs, 3, 4));
+	poor_vector_swap_remove(&w.jobs, poor_vector_size(&w.jobs) - 1);
+	assert(is_vector(&w.jobs, 3));
+	poor_vector_swap_remove(&w.jobs, 0);
+	assert(is_empty(&w.jobs));
+
+	append_jobs(&w.jobs, 4);
+	poor_vector_swap_remove_ref(&w.jobs, &w.queue[1]);
+	assert(is_vector(&w.jobs, 1, 4, 3));
+	poor_vector_swap_remove_ref(&w.jobs, poor_vector_at(&w.jobs, 0));
+	assert(is_vector(&w.jobs, 3, 4));
+
+	int popped = 0;
+	while(!poor_vector_empty(&w.jobs)) {
+		struct job *last = poor_vector_at(&w.jobs, poor_vector_size(&w.jobs) - 1);
+		popped = popped * 10 + last->id;
+		poor_vector_swap_remove_ref(&w.jobs, last);
+	}
+	assert(popped == 43 && is_empty(&w.jobs));
+
+	poor_vector_declare(big_vector);
+	struct big_item {
+		int id;
+		char padding[1000];
+	};
+	struct big_holder {
+		big_vector items;
+		struct big_item buffer[3];
+	} big = {};
+	poor_vector_attach_buffer(big_vector, struct big_holder, items, buffer);
+
+	for(int id = 1; id <= 3; id++)
+		poor_vector_append(&big.items, (struct big_item){.id = id, .padding[999] = (char)id});
+	poor_vector_swap_remove(&big.items, 0);
+	assert(poor_vector_size(&big.items) == 2 && big.buffer[0].id == 3 && big.buffer[0].padding[999] == 3 && big.buffer[1].id == 2);
+	poor_vector_swap_remove(&big.items, 1);
+	poor_vector_swap_remove_ref(&big.items, poor_vector_at(&big.items, 0));
+	assert(poor_vector_empty(&big.items) && big.buffer[0].id == 3 && big.buffer[1].id == 2);
+	return 0;
+}
+
 static int vector_access_test(void) {
 	struct worker w = {}, other = {};
 	const struct worker *const_w = &w;
@@ -275,6 +323,22 @@ static int vector_foreach_bw_remove_test(void) {
 			poor_vector_clear(&w.jobs);
 	}
 	assert(visited == 43 && is_empty(&w.jobs));
+
+	append_jobs(&w.jobs, 4);
+	visited = 0;
+	poor_vector_foreach_bw(&w.jobs, ref) {
+		visited = visited * 10 + ref->id;
+		if(ref->id % 2)
+			poor_vector_swap_remove_ref(&w.jobs, ref);
+	}
+	assert(visited == 4321 && is_vector(&w.jobs, 4, 2));
+
+	visited = 0;
+	poor_vector_foreach_bw(&w.jobs, ref) {
+		visited = visited * 10 + ref->id;
+		poor_vector_swap_remove_ref(&w.jobs, ref);
+	}
+	assert(visited == 24 && is_empty(&w.jobs));
 	return 0;
 }
 
@@ -322,6 +386,10 @@ static int vector_single_eval_test(void) {
 	once(poor_vector_remove(arg(0, &ws[0].jobs), arg(1, 3)));
 	once(poor_vector_append(arg(0, &ws[0].jobs), (struct job){}));
 	once(poor_vector_remove_ref(arg(0, &ws[0].jobs), arg(1, poor_vector_at(&ws[0].jobs, 3))));
+	once(poor_vector_append(arg(0, &ws[0].jobs), (struct job){}));
+	once(poor_vector_swap_remove(arg(0, &ws[0].jobs), arg(1, 3)));
+	once(poor_vector_append(arg(0, &ws[0].jobs), (struct job){}));
+	once(poor_vector_swap_remove_ref(arg(0, &ws[0].jobs), arg(1, poor_vector_at(&ws[0].jobs, 3))));
 	assert(is_vector(&ws[0].jobs, 3, 1, 2));
 
 	once(assert(poor_vector_at(arg(0, &ws[0].jobs), arg(1, 1)) == &ws[0].queue[1]));
@@ -367,6 +435,10 @@ static int vector_single_eval_test(void) {
 													\
 	poor_vector_set_size(&h.items, (capacity));							\
 	assert(poor_vector_full(&h.items));								\
+													\
+	poor_vector_swap_remove(&h.items, 0);								\
+	assert(poor_vector_size(&h.items) == (capacity) - 1 && !poor_vector_full(&h.items));		\
+	assert(*poor_vector_at(&h.items, 0) == (unsigned char)((capacity) - 1));			\
 }
 
 static int vector_size_type_test(void) {
@@ -422,6 +494,8 @@ static int vector_layout_test(void) {
 	poor_vector_remove(&copy.index.ids, 0);
 	assert(poor_vector_size(&copy.index.ids) == 2 && copy.ids[0] == 1 && copy.ids[1] == 2);
 	assert(poor_vector_size(&registry.index.ids) == 3 && registry.ids[0] == 3 && registry.ids[1] == 1);
+	poor_vector_swap_remove(&registry.index.ids, 0);
+	assert(poor_vector_size(&registry.index.ids) == 2 && registry.ids[0] == 2 && registry.ids[1] == 1);
 
 	static_assert(_Generic(poor_vector_at(&book.names, 0), struct name *: 1, default: 0));
 	poor_vector_append(&book.names, (struct name){"alice"});
@@ -430,6 +504,9 @@ static int vector_layout_test(void) {
 	assert(poor_vector_buffer(&book.names) == &book.store.names && poor_vector_size(&book.names) == 3);
 	assert(!strcmp(poor_vector_at(&book.names, 0)->text, "alice") && !strcmp(poor_vector_at(&book.names, 1)->text, "carol"));
 	assert(!strcmp(poor_vector_at(&book.names, 2)->text, "bob"));
+	poor_vector_swap_remove_ref(&book.names, poor_vector_at(&book.names, 0));
+	assert(poor_vector_size(&book.names) == 2);
+	assert(!strcmp(poor_vector_at(&book.names, 0)->text, "bob") && !strcmp(poor_vector_at(&book.names, 1)->text, "carol"));
 
 	for(size_t i = 0; i < 3; i++)
 		for(size_t n = 0; n <= i; n++)
@@ -496,6 +573,7 @@ static struct tests_struct {
 	TEST_FN(vector_append_test),
 	TEST_FN(vector_insert_test),
 	TEST_FN(vector_remove_test),
+	TEST_FN(vector_swap_remove_test),
 	TEST_FN(vector_access_test),
 	TEST_FN(vector_buffer_test),
 	TEST_FN(vector_foreach_test),

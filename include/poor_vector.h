@@ -125,6 +125,12 @@
 /* Remove the item 'ref' points to, moving the items after it one place down. */
 #define poor_vector_remove_ref(vec, ref) h_vector_remove_ref(vec, #vec, ref, #ref)
 
+/* Remove the item at 'index', moving the last item into its place. The order of the items is not kept. */
+#define poor_vector_swap_remove(vec, index) h_vector_swap_remove(vec, #vec, index)
+
+/* Remove the item 'ref' points to, moving the last item into its place. The order of the items is not kept. */
+#define poor_vector_swap_remove_ref(vec, ref) h_vector_swap_remove_ref(vec, #vec, ref, #ref)
+
 /* Remove all items. */
 #define poor_vector_clear(vec) h_vector_set_size(vec, #vec, 0)
 
@@ -170,15 +176,25 @@
 	h_vector_size(_tmp_vector_) -= 1;							\
 } while(0)
 
-#define h_vector_remove_ref(vec, text, ref, ref_text) do {								\
-	h_vector_capture_mut(_tmp_vector_, vec, text);									\
-	auto const _tmp_vector_ref_ = (ref);										\
-	static_assert(!is_pointer_to_const((typeof_unqual(_tmp_vector_ref_))nullptr), "item (" ref_text ") is const");	\
-	static_assert(_Generic((typeof_unqual(_tmp_vector_ref_))nullptr, h_vector_item(_tmp_vector_) *: 1,		\
-			       const h_vector_item(_tmp_vector_) *: 1, default: 0),					\
-		      "item (" ref_text ") must point to an item of the vector");					\
-	h_vector_move(_tmp_vector_ref_, _tmp_vector_ref_ + 1, h_vector_end(_tmp_vector_));				\
-	h_vector_size(_tmp_vector_) -= 1;										\
+#define h_vector_remove_ref(vec, text, ref, ref_text) do {					\
+	h_vector_capture_mut(_tmp_vector_, vec, text);						\
+	h_vector_capture_ref(_tmp_vector_ref_, _tmp_vector_, ref, ref_text);			\
+	h_vector_move(_tmp_vector_ref_, _tmp_vector_ref_ + 1, h_vector_end(_tmp_vector_));	\
+	h_vector_size(_tmp_vector_) -= 1;							\
+} while(0)
+
+#define h_vector_swap_remove(vec, text, index) do {						\
+	h_vector_capture_mut(_tmp_vector_, vec, text);						\
+	auto const _tmp_vector_at_ = h_vector_begin(_tmp_vector_) + (index);			\
+	*_tmp_vector_at_ = *(h_vector_end(_tmp_vector_) - 1);					\
+	h_vector_size(_tmp_vector_) -= 1;							\
+} while(0)
+
+#define h_vector_swap_remove_ref(vec, text, ref, ref_text) do {					\
+	h_vector_capture_mut(_tmp_vector_, vec, text);						\
+	h_vector_capture_ref(_tmp_vector_ref_, _tmp_vector_, ref, ref_text);			\
+	*_tmp_vector_ref_ = *(h_vector_end(_tmp_vector_) - 1);					\
+	h_vector_size(_tmp_vector_) -= 1;							\
 } while(0)
 
 /* Forward iteration cannot change the size, so cache the end before entering the loop. */
@@ -252,6 +268,11 @@
 	static_assert_expr(!is_pointer_to_const((typeof(&(vec)->size))nullptr), "vector (" text ") is const")
 #define h_vector_capture_mut(name, vec, text) auto const name = (vec);					\
 	static_assert(!is_pointer_to_const((typeof(&name->size))nullptr), "vector (" text ") is const")
+#define h_vector_capture_ref(name, vec, ref, text) auto const name = (ref);				\
+	static_assert(!is_pointer_to_const((typeof_unqual(name))nullptr), "item (" text ") is const");	\
+	static_assert(_Generic((typeof_unqual(name))nullptr, h_vector_item(vec) *: 1,			\
+			       const h_vector_item(vec) *: 1, default: 0),				\
+		      "item (" text ") must point to an item of the vector")
 #define h_vector_fn(vec, fn) _Generic((typeof(&(vec)->size))nullptr,						\
 	typeof_unqual((vec)->size) *: fn##_mut, const typeof_unqual((vec)->size) *: fn##_const)
 

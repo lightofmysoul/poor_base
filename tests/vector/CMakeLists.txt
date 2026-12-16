@@ -3,10 +3,10 @@ target_link_libraries(poor_vector_tests poor_base)
 target_compile_definitions(poor_vector_tests PRIVATE POOR_ARRAY_CHECK=${POOR_BASE_TEST_ARRAY_CHECK})
 target_compile_options(poor_vector_tests PRIVATE -Wall -Wextra -Wshadow -Wconversion -Wsign-conversion -Werror -pedantic-errors -UNDEBUG)
 
-foreach(test IN ITEMS vector_init_test vector_append_test vector_insert_test vector_remove_test vector_access_test
-        vector_buffer_test vector_foreach_test vector_foreach_bw_remove_test vector_foreach_macro_name_test
-        vector_single_eval_test vector_size_type_test vector_default_size_type_test vector_layout_test
-        vector_shared_buffer_test vector_shadow_test)
+foreach(test IN ITEMS vector_init_test vector_append_test vector_insert_test vector_remove_test vector_swap_remove_test
+        vector_access_test vector_buffer_test vector_foreach_test vector_foreach_bw_remove_test
+        vector_foreach_macro_name_test vector_single_eval_test vector_size_type_test vector_default_size_type_test
+        vector_layout_test vector_shared_buffer_test vector_shadow_test)
     add_test(NAME ${test} COMMAND poor_vector_tests ${test})
 endforeach()
 
@@ -51,4 +51,8 @@ vector_compile_test(remove_const_vector "vector \\(&w.jobs\\) is const")
 vector_compile_test(remove_ref_const_vector "vector \\(&w.jobs\\) is const")
 vector_compile_test(remove_ref_const_item "item \\(item\\) is const")
 vector_compile_test(remove_ref_wrong_type "item \\(&w.other\\) must point to an item of the vector")
+vector_compile_test(swap_remove_const_vector "vector \\(&w.jobs\\) is const")
+vector_compile_test(swap_remove_ref_const_vector "vector \\(&w.jobs\\) is const")
+vector_compile_test(swap_remove_ref_const_item "item \\(item\\) is const")
+vector_compile_test(swap_remove_ref_wrong_type "item \\(&w.other\\) must point to an item of the vector")
 vector_compile_test(append_wrong_type "incompatible type")
